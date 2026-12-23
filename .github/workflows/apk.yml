@@ -32,6 +32,9 @@ jobs:
           npx cap add android
           npx @capacitor/assets generate --android
           npx cap sync android
+          M=android/app/src/main/AndroidManifest.xml
+          sed -i 's|<application|<application android:requestLegacyExternalStorage="true"|' $M
+          sed -i 's|</manifest>|<uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" android:maxSdkVersion="29"/><uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" android:maxSdkVersion="29"/></manifest>|' $M
       - name: APK derle
         run: |
           cd android

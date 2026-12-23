@@ -430,8 +430,19 @@ async function saveLocal(name,data){
   const blob=data instanceof Blob?data:new Blob([data],{type:name.endsWith('.json')?'application/json':name.endsWith('.pdf')?'application/pdf':'text/plain;charset=utf-8'});
   if(C&&C.isNativePlatform&&C.isNativePlatform()){
    const b64=await new Promise((ok,no)=>{const r=new FileReader();r.onload=()=>ok(String(r.result).split(',')[1]);r.onerror=no;r.readAsDataURL(blob)});
-   const w=await C.Plugins.Filesystem.writeFile({path:name,data:b64,directory:'CACHE'});
-   await C.Plugins.Share.share({title:name,url:w.uri});return;
+   const F=C.Plugins.Filesystem;
+   try{
+    try{await F.requestPermissions()}catch(e){}
+    let out=name;
+    try{await F.stat({path:'RomanDefteri/'+out,directory:'DOCUMENTS'});out=name.replace(/(\.[^.]+)$/,'_'+Date.now()+'$1')}catch(e){}
+    try{await F.writeFile({path:'RomanDefteri/'+out,data:b64,directory:'DOCUMENTS',recursive:true})}
+    catch(e){out=name.replace(/(\.[^.]+)$/,'_'+Date.now()+'$1');await F.writeFile({path:'RomanDefteri/'+out,data:b64,directory:'DOCUMENTS',recursive:true})}
+    toast('Kaydedildi: Belgeler/RomanDefteri/'+out);
+   }catch(e){
+    const w=await F.writeFile({path:name,data:b64,directory:'CACHE'});
+    await C.Plugins.Share.share({title:name,url:w.uri});
+   }
+   return;
   }
   const u=URL.createObjectURL(blob),a=document.createElement('a');a.href=u;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),5000);toast('Dosya indirildi');
  }catch(e){if(!/cancel/i.test(String(e&&e.message)))toast('Dosya kaydedilemedi')}
