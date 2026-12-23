@@ -412,6 +412,18 @@ function delCh(){if(!cur)return;confirmBox('Bölüm silinsin mi?','“'+(chs[cur
  const id=cur,i=book.order.indexOf(id);book.order.splice(i,1);delete chs[id];dirty.delete(id);delete pgc[id];
  if(db&&uid){try{await cdoc(id).delete()}catch(e){}}
  if(!book.order.length)addChapter('Bölüm 1');markBook();lsSave();cur=null;openChapter(book.order[Math.min(i,book.order.length-1)]);measureAll()},true)}
+async function getDl(){if(dl)return dl;try{if(window.claude&&claude.use)dl=await claude.use('downloads')}catch(e){}return dl}
+const NO_DL='Bu görünümde dosya indirme kapalı. Sayfayı Chrome\'da claude.ai adresinden açıp deneyin.';
+function textFallback(name,data){
+ if(typeof data!=='string'){toast(NO_DL);return}
+ modal(m=>{
+  const ta=document.createElement('textarea');ta.readOnly=true;ta.value=data;ta.id='fbTxt';ta.style.cssText='height:40vh;width:100%;font:12px monospace;border:1px solid var(--line);border-radius:8px;padding:8px;background:var(--bg);color:var(--fg)';
+  const b=mk('div',null,'mact'),k=mk('button','Kapat'),cp=mk('button','Kopyala','pri');
+  k.onclick=closeModal;
+  cp.onclick=()=>{ta.select();const ok=()=>toast('Kopyalandı'),fb=()=>{try{document.execCommand('copy');ok()}catch(e){toast('Kopyalanamadı, metni elle seçin')}};try{navigator.clipboard.writeText(data).then(ok,fb)}catch(e){fb()}};
+  b.append(k,cp);m.append(mk('h3',name),mk('p','Dosya indirme bu görünümde kapalı. Metni kopyalayıp bir yere yapıştırabilirsiniz.'),ta,b);
+ });
+}
 async function saveLocal(name,data){
  const C=window.Capacitor;
  try{
@@ -424,7 +436,14 @@ async function saveLocal(name,data){
   const u=URL.createObjectURL(blob),a=document.createElement('a');a.href=u;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),5000);toast('Dosya indirildi');
  }catch(e){if(!/cancel/i.test(String(e&&e.message)))toast('Dosya kaydedilemedi')}
 }
-function save(name,data){if(!dl){saveLocal(name,data);return}dl.save({filename:name,data}).then(()=>toast('Dosya kaydedildi'),e=>{if(!e||e.code!=='declined')toast('Dosya kaydedilemedi')})}
+async function save(name,data){
+ const d=await getDl();if(!d){await saveLocal(name,data);return}
+ d.save({filename:name,data}).then(()=>toast('Dosya kaydedildi'),e=>{
+  const c=e&&e.code;if(c==='declined')return;
+  if(c==='host_unavailable'||c==='unavailable')textFallback(name,data);
+  else toast('Dosya kaydedilemedi'+(c?' ('+c+')':''));
+ });
+}
 const fname=ext=>(book.title||'Roman').replace(/[^\p{L}\p{N}_-]+/gu,'_')+ext;
 function toText(h){const d=document.createElement('div');d.innerHTML=clean(h);const bl=d.querySelectorAll('p,h1,h2');if(!bl.length)return d.textContent;return [...bl].map(n=>n.textContent.replace(/ /g,' ')).join('\n\n')}
 function exportTxt(){saveEd();let t=book.title+(book.author?'\n'+book.author:'')+'\n\n';book.order.forEach(id=>{const c=chs[id];if(c)t+='\n\n'+c.title.toLocaleUpperCase('tr')+'\n\n'+toText(c.html)+'\n'});save(fname('.txt'),t)}
@@ -551,7 +570,7 @@ function buildPdf(pg,cm,info){
  return new Blob(parts,{type:'application/pdf'});
 }
 async function exportPdf(whole){
- if(!dl){toast('Bu görünümde dosya indirme kapalı');return}
+ 
  if(exporting)return;exporting=true;
  try{
   saveEd();await measureAll();await document.fonts.ready;
@@ -910,7 +929,7 @@ function init(){
  if(!book.order.length)addChapter('Bölüm 1');
  let id=null;try{id=localStorage.getItem(LS+'.cur.'+bid)}catch(e){}
  if(!id||!chs[id])id=book.order[0];
- openChapter(id);fit();updStats();measureAll();loadRemote();
+ openChapter(id);fit();updStats();measureAll();getDl();loadRemote();
 }
 addEventListener('visibilitychange',()=>{if(document.hidden){saveEd();lsSave();flush()}});
 addEventListener('pagehide',()=>{saveEd();lsSave()});
