@@ -135,6 +135,12 @@ svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;stroke
 .newbk{color:var(--accent);font-weight:500;min-height:48px;background:none;border-bottom:0}
 .item{padding-left:32px}
 [hidden]{display:none!important}
+.xlist{display:flex;flex-direction:column;gap:6px;max-height:48vh;overflow:auto}.xrow{display:flex;flex-direction:column;align-items:flex-start;text-align:left;height:auto;min-height:44px;width:100%;padding:8px 10px;border:1px solid var(--line);border-radius:10px;flex:none}.xrow span{font-size:12px;color:var(--mute);max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.xrow.on{background:var(--sel);color:var(--accent)}
+.xta{min-height:28vh;width:100%;font:14px var(--sans);border:1px solid var(--line);border-radius:8px;padding:10px;background:var(--bg);color:inherit}
+.xchips{display:flex;flex-wrap:wrap;gap:8px;max-height:46vh;overflow:auto}.xchip{border:1px solid var(--line);height:34px;padding:0 12px;border-radius:18px;font-size:14px}
+.st{font-style:normal;font-size:11px;font-weight:600;margin-left:8px;padding:1px 7px;border-radius:8px;color:#fff!important;background:#8a8f98}.st.duzeltme{background:#d98a0b}.st.bitti{background:#1f9d55}
+.float{position:fixed;right:14px;bottom:56px;z-index:80;background:var(--accent);color:#fff;border-radius:24px;padding:0 16px;height:42px;box-shadow:var(--shadow)}#fexit{right:auto;left:14px;opacity:.7}
+body.focus .topbar,body.focus .tools,body.focus .status,body.focus .findbar{display:none}
 </style>
 </head><body>
 <div class="app">
@@ -170,7 +176,7 @@ svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;stroke
 <div class="frow fopts"><label><input type="checkbox" id="fCase"> Büyük/küçük harf</label><label><input type="checkbox" id="fBook"> Tüm kitap</label></div>
 </div>
 <div class="desk" id="desk"><div class="zoomer" id="zoomer"><div class="sheet" id="sheet"><div id="pms"></div><div class="ed" id="ed" contenteditable="true" spellcheck="true" lang="tr" data-ph="Yazmaya başlayın…"></div></div></div></div>
-<div class="status"><span id="stWords"></span><span id="stPages"></span><span id="stBook"></span><span id="stSave"></span><span class="grow"></span><button id="zOut" aria-label="Küçült">−</button><span id="zTxt"></span><button id="zIn" aria-label="Büyüt">+</button></div>
+<div class="status"><span id="stWords"></span><span id="stPages"></span><span id="stBook"></span><span id="stSave"></span><span id="stBk"></span><span class="grow"></span><button id="zOut" aria-label="Küçült">−</button><span id="zTxt"></span><button id="zIn" aria-label="Büyüt">+</button></div>
 </section>
 </div>
 <div class="reader" id="reader">
@@ -183,6 +189,8 @@ svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;stroke
 <div class="panel sub" id="sub" role="dialog" aria-label="Ayar ayrıntıları"><div class="pwrap"><button class="pback" id="pback">‹ Geri</button><div class="ptitle" id="stitle"></div><div id="pfont"><label class="prow"><span>Yazı tipi</span><select id="ff" aria-label="Yazı tipi"><option>Lora</option><option>Merriweather</option><option>EB Garamond</option><option>Crimson Pro</option><option>Source Serif 4</option><option>Times New Roman</option><option>Georgia</option><option>Inter</option><option>Arial</option></select></label><label class="prow"><span>Boyut (pt)</span><select id="fs" aria-label="Yazı boyutu"><option>9</option><option>10</option><option>10.5</option><option>11</option><option>11.5</option><option selected>12</option><option>13</option><option>14</option><option>16</option><option>18</option><option>20</option><option>24</option></select></label><label class="prow"><span>Paragraf biçimi</span><select id="blk" aria-label="Paragraf biçimi"><option value="p">Paragraf</option><option value="h1">Başlık 1</option><option value="h2">Başlık 2</option></select></label></div><div id="pitems"></div></div></div>
 <div class="modal" id="modal"><div class="mbox" id="mbox"></div></div>
 <div class="toast" id="toast"></div>
+<button class="float" id="spk" hidden>■ Okumayı durdur</button>
+<button class="float" id="fexit" hidden>Odaktan çık</button>
 <input type="file" id="file" accept=".json,application/json" hidden>
 <script>
 (function(){
@@ -271,6 +279,7 @@ function renderList(){
   if(q&&!(c.title+' '+stripText(c.html,400)).toLocaleLowerCase('tr').includes(q))return;
   const b=document.createElement('button');b.className='item'+(id===cur?' sel':'');
   const t=document.createElement('b');t.textContent=c.title||'Adsız bölüm';
+  if(STAT[c.status]){const g=document.createElement('i');g.className='st '+c.status;g.textContent=STAT[c.status];t.appendChild(g)}
   const p=document.createElement('span');p.textContent=stripText(id===cur?ed.innerText:c.html,70)||'Boş bölüm';
   const g=document.createElement('span');g.className='grip';g.dataset.id=id;g.setAttribute('aria-label','Sürükleyerek taşı');g.innerHTML='<svg viewBox="0 0 24 24"><circle cx="9" cy="6" r="1.6"/><circle cx="15" cy="6" r="1.6"/><circle cx="9" cy="12" r="1.6"/><circle cx="15" cy="12" r="1.6"/><circle cx="9" cy="18" r="1.6"/><circle cx="15" cy="18" r="1.6"/></svg>';const m=document.createElement('i');const n=pgc[id]&&pgc[id].n;m.textContent=n?(n+' sayfa · s.'+(start[id]||1)):'';
   b.dataset.id=id;b.append(t,p,m,g);b.onclick=()=>openChapter(id);L.appendChild(b)});
@@ -285,7 +294,7 @@ function applyBook(){
  $('ff').value=book.ff;const o=[...$('fs').options].find(x=>+x.value===+book.fs);if(o)$('fs').value=o.value;
 }
 function openChapter(id){
- saveEd();cur=id;ed.innerHTML=clean(chs[id].html);$('ctitle').value=chs[id].title;applyBook();renderList();updStats();closeSide();desk.scrollTop=0;if(typeof findOpen==='function'&&findOpen())refind();
+ saveEd();if(cur&&cur!==id)snapshot();cur=id;ed.innerHTML=clean(chs[id].html);$('ctitle').value=chs[id].title;applyBook();renderList();updStats();closeSide();desk.scrollTop=0;if(typeof findOpen==='function'&&findOpen())refind();
  try{localStorage.setItem(LS+'.cur.'+bid,id)}catch(e){}
 }
 const chapterHtml=c=>'<div class="ct"></div>'+clean(c.html);
@@ -466,10 +475,10 @@ function bookInfo(){modal(m=>{const t=mk('input'),a=mk('input');t.value=book.tit
 const MENUS={
  font:()=>[['Paragraf başı girintisi: '+(book.indent?'açık':'kapalı'),()=>{book.indent=!book.indent;applyBook();markBook();later();updStats()}],['Sahne ayracı ekle (* * *)',()=>{restore();document.execCommand('insertHTML',false,'<p class="sep3">*&nbsp;*&nbsp;*</p><p><br></p>');afterEdit()}],['Bölüm içi başlık',()=>exec('formatBlock','<h2>')],['Boş satırları temizle (bu bölüm)',removeBlankLines],['Boş satırları temizle (tüm bölümler)',removeBlankAll]],
  ins:()=>[['Sayfaya resim ekle',addPicture],[book.cover?'Resimli kapağı düzenle':'Resimli kapak ekle',coverBox]],
- edit:()=>[['Geri al',()=>exec('undo')],['Yinele',()=>exec('redo')],['Bul ve değiştir',()=>openFind()],['Tümünü seç',()=>exec('selectAll')],['Biçimi temizle',clearFormat]],
- view:()=>[['Yakınlaştır',()=>$('zIn').click()],['Uzaklaştır',()=>$('zOut').click()],['Genişliğe sığdır',()=>{zoom=0;fit();updStats()}],0,['Açık tema',()=>setTheme('light')],['Koyu tema',()=>setTheme('dark')],['Sistem teması',()=>setTheme('auto')]],
- file:()=>[['Yeni bölüm',()=>$('newCh').click()],['Bölümü yukarı taşı',()=>moveCh(-1)],['Bölümü aşağı taşı',()=>moveCh(1)],['Bölümü sil',delCh],0,['Kitabı .txt olarak indir',exportTxt],['Bölümü PDF olarak al',()=>exportPdf(false)],['Kitabı PDF olarak al (A5)',()=>exportPdf(true)],['Yedek al (.json)',exportJson],['Yedekten yükle',()=>$('file').click()]],
- book:()=>[['Yeni kitap',()=>newBook()],['Kitap bilgileri',bookInfo],['Kapak ve içindekiler: '+(book.front!==false?'açık':'kapalı'),()=>{book.front=book.front===false;markBook();toast(book.front!==false?'Kapak ve içindekiler Oku ve PDF\'e eklenecek':'Kapak ve içindekiler çıkarıldı')}],['Kapak ve içindekileri göster',()=>{if(book.front===false){toast('Önce kapak ve içindekileri açın');return}measureAll().then(()=>openReader('front'))}],['Günlük kelime hedefi: '+(book.goal?book.goal.toLocaleString('tr'):'kapalı'),goalBox],['Kitabı sil',deleteBookBox],['Sayfa: A5 · 148 × 210 mm, kenar boşlukları otomatik',null]]
+ edit:()=>[['Geri al',()=>exec('undo')],['Yinele',()=>exec('redo')],['Bul ve değiştir',()=>openFind()],['Tekrar eden kelimeler',repeatsBox],['Tümünü seç',()=>exec('selectAll')],['Biçimi temizle',clearFormat]],
+ view:()=>[['Sesli oku (imleçten itibaren)',speak],['Odak modu',()=>focusMode(true)],0,['Yakınlaştır',()=>$('zIn').click()],['Uzaklaştır',()=>$('zOut').click()],['Genişliğe sığdır',()=>{zoom=0;fit();updStats()}],0,['Açık tema',()=>setTheme('light')],['Koyu tema',()=>setTheme('dark')],['Sistem teması',()=>setTheme('auto')]],
+ file:()=>[['Yeni bölüm',()=>$('newCh').click()],['Bölüm durumu',statusBox],['Bölüm geçmişi',historyBox],['Bölümü yukarı taşı',()=>moveCh(-1)],['Bölümü aşağı taşı',()=>moveCh(1)],['Bölümü sil',delCh],0,['Kitabı EPUB olarak al (e-kitap)',exportEpub],['Kitabı .txt olarak indir',exportTxt],['Bölümü PDF olarak al',()=>exportPdf(false)],['Kitabı PDF olarak al (A5)',()=>exportPdf(true)],['Yedek al (.json)',exportJson],['Yedekten yükle',()=>$('file').click()]],
+ book:()=>[['Yeni kitap',()=>newBook()],['Karakter ve mekân notları',notesBox],['Kitap bilgileri',bookInfo],['Kapak ve içindekiler: '+(book.front!==false?'açık':'kapalı'),()=>{book.front=book.front===false;markBook();toast(book.front!==false?'Kapak ve içindekiler Oku ve PDF\'e eklenecek':'Kapak ve içindekiler çıkarıldı')}],['Kapak ve içindekileri göster',()=>{if(book.front===false){toast('Önce kapak ve içindekileri açın');return}measureAll().then(()=>openReader('front'))}],['Günlük kelime hedefi: '+(book.goal?book.goal.toLocaleString('tr'):'kapalı'),goalBox],['Kitabı sil',deleteBookBox],['Sayfa: A5 · 148 × 210 mm, kenar boşlukları otomatik',null]]
 };
 function goalBox(){modal(m=>{const i=mk('input');i.type='number';i.min='0';i.step='50';i.id='goalIn';i.value=book.goal||'';i.placeholder='Örn. 1000';
  const b=mk('div',null,'mact'),c=mk('button','Vazgeç'),o=mk('button','Kaydet','pri');c.onclick=closeModal;o.onclick=()=>{const v=Math.max(0,Math.floor(+i.value||0));book.goal=v;markBook();updStats();closeModal()};b.append(c,o);
@@ -557,10 +566,10 @@ function exportJson(){saveEd();save(fname('-yedek.json'),JSON.stringify({v:1,boo
 $('file').addEventListener('change',e=>{const f=e.target.files[0];e.target.value='';if(!f)return;const r=new FileReader();r.onload=()=>{let d;try{d=JSON.parse(r.result)}catch(x){toast('Dosya okunamadı');return}
  if(!d||!d.book||!d.chs||!Array.isArray(d.book.order)){toast('Bu bir Roman Defteri yedeği değil');return}
  confirmBox('Yedek yüklensin mi?','Şu anki kitabın yerine yedekteki '+d.book.order.length+' bölüm gelecek.','Yükle',()=>{
-  const nb=Object.assign({title:'Romanım',author:'',ff:'Lora',fs:12,indent:true,theme:'auto',cover:''},d.book),nc={};
+  const nb=Object.assign({title:'Romanım',author:'',ff:'Lora',fs:12,indent:true,theme:'auto',cover:'',notes:[]},d.book),nc={};
   if(!/^data:image\//.test(nb.cover))nb.cover='';
   nb.order=nb.order.filter(id=>d.chs[id]&&typeof id==='string');
-  nb.order.forEach(id=>{const c=d.chs[id];nc[id]={id,title:String(c.title||'Adsız bölüm'),html:clean(c.html),updated:Date.now()}});
+  nb.order.forEach(id=>{const c=d.chs[id];nc[id]={id,title:String(c.title||'Adsız bölüm'),html:clean(c.html),updated:Date.now(),status:String(c.status||'')}});
   book=Object.assign(book,nb,{updated:Date.now()});chs=nc;bookDirty=true;Object.keys(pgc).forEach(k=>delete pgc[k]);
   if(!book.order.length)addChapter('Bölüm 1');book.order.forEach(id=>dirty.add(id));cur=null;openChapter(book.order[0]);touch();measureAll();toast('Yedek yüklendi')})};r.readAsText(f)});
 
@@ -1006,6 +1015,178 @@ $('rClose').onclick=()=>{$('reader').classList.remove('on');if(rId&&rId!=='front
 $('readBtn').onclick=()=>openReader();
 addEventListener('keydown',e=>{if(!$('reader').classList.contains('on'))return;if(e.key==='ArrowRight')rGo(1);else if(e.key==='ArrowLeft')rGo(-1);else if(e.key==='Escape')$('rClose').click()});
 addEventListener('resize',()=>{if($('reader').classList.contains('on'))openReader(rId)});
+/* ================= ek özellikler ================= */
+const isApp=()=>!!(window.Capacitor&&Capacitor.isNativePlatform&&Capacitor.isNativePlatform());
+const fmtTime=t=>new Date(t).toLocaleString('tr-TR',{day:'numeric',month:'long',hour:'2-digit',minute:'2-digit'});
+
+/* ---- otomatik yedek: uygulamadan çıkınca / arka plana atınca ---- */
+const BKEEP=7,BDIR='RomanDefteri/Yedek';
+const bkState=()=>{try{return JSON.parse(localStorage.getItem(LS+'.bk'))||{}}catch(e){return{}}};
+function showBackup(){const t=bkState().at;$('stBk').textContent=isApp()?(t?'Son yedek: '+fmtTime(t):'Henüz yedek yok'):''}
+let backing=false;
+async function autoBackup(){
+ if(!isApp()||backing)return;backing=true;
+ const F=Capacitor.Plugins.Filesystem,st=bkState();
+ try{
+  for(const b of lib.books){
+   let d=null;try{d=JSON.parse(localStorage.getItem(LS+'.b.'+b.id))}catch(e){}
+   if(!d||!d.book||!d.chs)continue;
+   const cs=Object.values(d.chs);if(!cs.some(c=>c.html&&c.html!=='<p><br></p>'))continue;
+   const sig=[d.book.updated||0,cs.length,Math.max(0,...cs.map(c=>c.updated||0))].join('.');
+   if(st[b.id]===sig)continue;
+   const base=(d.book.title||'Roman').replace(/[^\p{L}\p{N}_-]+/gu,'_').slice(0,40)+'_'+b.id+'_',data=JSON.stringify({v:1,book:d.book,chs:d.chs});
+   const write=n=>F.writeFile({path:BDIR+'/'+n,data,directory:'DOCUMENTS',encoding:'utf8',recursive:true});
+   const day=new Date().toLocaleDateString('sv');
+   try{await write(base+day+'.json')}catch(e){await write(base+day+'_'+Date.now()+'.json')}
+   st[b.id]=sig;st.at=Date.now();
+   try{
+    const l=(await F.readdir({path:BDIR,directory:'DOCUMENTS'})).files.map(f=>f.name||f).filter(n=>n.includes('_'+b.id+'_')).sort((a,z)=>a.slice(a.indexOf('_'+b.id+'_')).localeCompare(z.slice(z.indexOf('_'+b.id+'_'))));
+    for(const n of l.slice(0,-BKEEP))await F.deleteFile({path:BDIR+'/'+n,directory:'DOCUMENTS'});
+   }catch(e){}
+  }
+  localStorage.setItem(LS+'.bk',JSON.stringify(st));
+ }catch(e){toast('Otomatik yedek alınamadı. Dosya iznini kontrol edin.')}
+ backing=false;showBackup();
+}
+document.addEventListener('visibilitychange',()=>{if(document.hidden){snapshot();autoBackup()}else showBackup()});
+
+/* ---- bölüm geçmişi (cihazın veritabanında) ---- */
+const HKEEP=15;let hdb=null;
+const hopen=()=>hdb||(hdb=new Promise((ok,no)=>{const r=indexedDB.open('roman-gecmis',1);r.onupgradeneeded=()=>r.result.createObjectStore('s',{keyPath:'n',autoIncrement:true}).createIndex('k','k');r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)}));
+const req=r=>new Promise((ok,no)=>{r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)});
+const hlist=async k=>(await req((await hopen()).transaction('s').objectStore('s').index('k').getAll(k))).sort((a,b)=>b.t-a.t);
+let snapQ=Promise.resolve();
+function snapshot(){
+ if(!cur||!chs[cur])return snapQ;const k=bid+'/'+cur,html=ed.innerHTML;
+ if(!html||html==='<p><br></p>')return snapQ;
+ return snapQ=snapQ.then(async()=>{
+  const l=await hlist(k);if(l[0]&&l[0].html===html)return;
+  const s=(await hopen()).transaction('s','readwrite').objectStore('s');s.add({k,html,t:Date.now()});
+  l.slice(HKEEP-1).forEach(x=>s.delete(x.n));
+ }).catch(()=>{});
+}
+setInterval(snapshot,3*60*1000);
+async function historyBox(){
+ saveEd();const id=cur;await snapshot();let l=[];try{l=await hlist(bid+'/'+id)}catch(e){}
+ modal(m=>{
+  const box=mk('div',null,'xlist');
+  if(!l.length)box.appendChild(mk('p','Henüz kayıtlı eski sürüm yok.'));
+  l.forEach(s=>{const b=mk('button',null,'xrow');b.append(mk('b',fmtTime(s.t)+' · '+wordsOfHtml(s.html)+' kelime'),mk('span',stripText(s.html,90)));
+   b.onclick=()=>confirmBox('Bu sürüme dönülsün mü?',fmtTime(s.t)+' tarihli hali gelecek. Şimdiki hali de geçmişte kalır.','Geri getir',async()=>{await snapshot();if(cur!==id)return;ed.innerHTML=clean(s.html);chs[cur].updated=Date.now();afterEdit();toast('Eski sürüm geri getirildi')});box.appendChild(b)});
+  const a=mk('div',null,'mact'),c=mk('button','Kapat');c.onclick=closeModal;a.appendChild(c);
+  m.append(mk('h3','Bölüm geçmişi'),box,a)});
+}
+
+/* ---- karakter ve mekân notları ---- */
+const KINDS=['Karakter','Mekân','Not'];
+function notesBox(){
+ const list=book.notes||(book.notes=[]);
+ modal(m=>{const box=mk('div',null,'xlist');
+  if(!list.length)box.appendChild(mk('p','Kahramanlarınızın göz rengi, yaşı, mekân ayrıntıları… buraya yazın.'));
+  list.forEach((n,i)=>{const b=mk('button',null,'xrow');b.append(mk('b',n.name+' · '+n.kind),mk('span',n.text.slice(0,90)));b.onclick=()=>noteEdit(i);box.appendChild(b)});
+  const a=mk('div',null,'mact'),c=mk('button','Kapat'),o=mk('button','+ Yeni not','pri');c.onclick=closeModal;o.onclick=()=>noteEdit(-1);a.append(c,o);
+  m.append(mk('h3','Karakter ve mekân notları'),box,a)});
+}
+function noteEdit(i){
+ const n=i<0?{kind:'Karakter',name:'',text:''}:book.notes[i];
+ modal(m=>{const k=mk('select'),t=mk('input'),x=mk('textarea',null,'xta');
+  KINDS.forEach(v=>k.appendChild(mk('option',v)));k.value=n.kind;t.value=n.name;t.placeholder='Ad';x.value=n.text;x.placeholder='Ayrıntılar';
+  const a=mk('div',null,'mact'),c=mk('button','Geri'),o=mk('button','Kaydet','pri');c.onclick=notesBox;
+  o.onclick=()=>{const v={kind:k.value,name:t.value.trim()||'Adsız',text:x.value};if(i<0)book.notes.push(v);else book.notes[i]=v;markBook();notesBox()};
+  if(i>=0){const d=mk('button','Sil','danger');d.onclick=()=>confirmBox('Not silinsin mi?',n.name,'Sil',()=>{book.notes.splice(i,1);markBook();notesBox()},true);a.appendChild(d)}
+  a.append(c,o);m.append(mk('h3',i<0?'Yeni not':'Notu düzenle'),k,t,x,a)});
+}
+
+/* ---- sesli okuma ---- */
+let speaking=0;
+const tts=()=>isApp()&&Capacitor.Plugins.TextToSpeech;
+function stopSpeak(){speaking++;$('spk').hidden=true;try{tts()?tts().stop():speechSynthesis.cancel()}catch(e){}}
+async function speak(){
+ saveEd();const sel=lastRange&&ed.contains(lastRange.startContainer)?lastRange.startContainer:null;
+ const blocks=[...ed.children];let from=blocks.findIndex(b=>sel&&b.contains(sel));if(from<0)from=0;
+ const parts=blocks.slice(from).map(b=>b.textContent.trim()).filter(t=>t&&!/^[*\s]+$/.test(t));
+ if(from===0&&chs[cur].title)parts.unshift(chs[cur].title);
+ if(!parts.length){toast('Okunacak yazı yok');return}
+ if(!tts()&&!window.speechSynthesis){toast('Bu cihazda sesli okuma yok');return}
+ stopSpeak();const me=speaking;$('spk').hidden=false;ed.blur();
+ for(const p of parts){
+  for(const text of p.match(/[^.!?…]{1,400}[.!?…]*["”’]?\s*|[^]{1,400}/g)||[]){
+   if(me!==speaking)return;
+   try{
+    if(tts())await tts().speak({text,lang:'tr-TR',rate:1,category:'playback'});
+    else await new Promise((ok,no)=>{const u=new SpeechSynthesisUtterance(text);u.lang='tr-TR';u.onend=ok;u.onerror=no;speechSynthesis.speak(u)});
+   }catch(e){if(me===speaking){stopSpeak();toast('Sesli okuma başlamadı. Telefonda Türkçe metin okuma sesi kurulu mu?')}return}
+  }
+ }
+ if(me===speaking)stopSpeak();
+}
+
+/* ---- tekrar bulucu ---- */
+const STOP=new Set('gibi daha için sonra önce kadar diye ancak fakat çünkü ama veya yine bile hiç hem olan olarak oldu olduğu olduğunu onun ona onu bunu buna bunun şunu kendi kendine sadece şimdi artık böyle öyle şöyle değil yoktu vardı birden biraz birkaç bütün başka doğru üzerine içinde karşı onlar bana sana beni seni benim senin neden nasıl zaman sanki dedi belki'.split(' '));
+function repeatsBox(){
+ const c=new Map();(ed.innerText.toLocaleLowerCase('tr').match(/\p{L}+/gu)||[]).forEach(w=>{if(w.length>3&&!STOP.has(w))c.set(w,(c.get(w)||0)+1)});
+ const top=[...c].filter(x=>x[1]>2).sort((a,b)=>b[1]-a[1]).slice(0,40);
+ modal(m=>{const box=mk('div',null,'xchips');
+  if(!top.length)box.appendChild(mk('p','Bu bölümde dikkat çeken bir tekrar yok.'));
+  top.forEach(([w,n])=>{const b=mk('button',w+' × '+n,'xchip');b.onclick=()=>{closeModal();openFind();$('fq').value=w;refind()};box.appendChild(b)});
+  const a=mk('div',null,'mact'),k=mk('button','Kapat');k.onclick=closeModal;a.appendChild(k);
+  m.append(mk('h3','Sık tekrar eden kelimeler'),mk('p','Bir kelimeye dokununca yazıda işaretlenir.'),box,a)});
+}
+
+/* ---- bölüm durumu ---- */
+const STAT={taslak:'Taslak',duzeltme:'Düzeltiliyor',bitti:'Bitti'};
+function statusBox(){
+ const c=chs[cur];
+ modal(m=>{const box=mk('div',null,'xlist');
+  [['','İşaretsiz'],...Object.entries(STAT)].forEach(([v,t])=>{const b=mk('button',t,'xrow'+((c.status||'')===v?' on':''));b.onclick=()=>{c.status=v;c.updated=Date.now();touch(c.id);renderList();closeModal()};box.appendChild(b)});
+  m.append(mk('h3','Bölüm durumu'),box)});
+}
+
+/* ---- odak modu ---- */
+function focusMode(on){document.body.classList.toggle('focus',on);$('fexit').hidden=!on;fit();updStats()}
+
+/* ---- EPUB (e-kitap) ---- */
+const CRC=(()=>{const t=[];for(let n=0;n<256;n++){let c=n;for(let k=0;k<8;k++)c=c&1?0xedb88320^(c>>>1):c>>>1;t[n]=c>>>0}return t})();
+const crc32=u=>{let c=~0;for(let i=0;i<u.length;i++)c=CRC[(c^u[i])&255]^(c>>>8);return(~c)>>>0};
+function zip(files){
+ const enc=new TextEncoder(),out=[],dir=[];let off=0;
+ const head=(n,arr)=>{const b=new Uint8Array(n),v=new DataView(b.buffer);let p=0;for(const [s,x] of arr){s===2?v.setUint16(p,x,true):v.setUint32(p,x,true);p+=s}return b};
+ for(const [name,data] of files){
+  const nm=enc.encode(name),d=typeof data==='string'?enc.encode(data):data,crc=crc32(d);
+  const h=head(30,[[4,0x04034b50],[2,20],[2,0x800],[2,0],[2,0],[2,33],[4,crc],[4,d.length],[4,d.length],[2,nm.length],[2,0]]);
+  dir.push(head(46,[[4,0x02014b50],[2,20],[2,20],[2,0x800],[2,0],[2,0],[2,33],[4,crc],[4,d.length],[4,d.length],[2,nm.length],[2,0],[2,0],[2,0],[2,0],[4,0],[4,off]]),nm);
+  out.push(h,nm,d);off+=30+nm.length+d.length;
+ }
+ const size=dir.reduce((a,b)=>a+b.length,0);
+ return new Blob([...out,...dir,head(22,[[4,0x06054b50],[2,0],[2,0],[2,files.length],[2,files.length],[4,size],[4,off],[2,0]])],{type:'application/epub+zip'});
+}
+const xml=s=>String(s).replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g,'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+const unb64=u=>Uint8Array.from(atob(u.split(',')[1]),c=>c.charCodeAt(0));
+function exportEpub(){
+ try{
+  saveEd();const files=[],items=[],spine=[],nav=[];let img=0;
+  const page=(title,body)=>'<?xml version="1.0" encoding="utf-8"?>\n<!DOCTYPE html>\n<html xmlns="http://www.w3.org/1999/xhtml" xmlns:epub="http://www.idpf.org/2007/ops" lang="tr"><head><title>'+xml(title)+'</title><link rel="stylesheet" href="s.css"/></head><body>'+body+'</body></html>';
+  const add=(id,href,type,data,props)=>{files.push(['OEBPS/'+href,data]);items.push('<item id="'+id+'" href="'+href+'" media-type="'+type+'"'+(props?' properties="'+props+'"':'')+'/>')};
+  const doc=(id,title,body,props)=>{add(id,id+'.xhtml','application/xhtml+xml',page(title,body),props);spine.push('<itemref idref="'+id+'"/>')};
+  const picture=(src,props)=>{const ext=src.startsWith('data:image/png')?'png':'jpg',href='r'+(++img)+'.'+ext;add('img'+img,href,ext==='png'?'image/png':'image/jpeg',unb64(src),props);return href};
+  if(book.cover)doc('kapak','Kapak','<div class="kapak"><img src="'+picture(book.cover,'cover-image')+'" alt="Kapak"/></div>');
+  doc('baslik',book.title,'<h1 class="ana">'+xml(book.title)+'</h1><p class="yazar">'+xml(book.author||'')+'</p>');
+  book.order.filter(i=>chs[i]).forEach((id,n)=>{
+   const c=chs[id],t=document.createElement('template');t.innerHTML=clean(c.html);
+   t.content.querySelectorAll('img').forEach(im=>{const src=im.getAttribute('src')||'';if(!src){im.remove();return}const w=im.style.width||'50%';[...im.attributes].forEach(a=>im.removeAttribute(a.name));im.setAttribute('src',picture(src));im.setAttribute('alt','');im.setAttribute('style','width:'+w)});
+   const d=document.implementation.createHTMLDocument('');d.body.appendChild(t.content.cloneNode(true));
+   const ser=new XMLSerializer(),body=[...d.body.childNodes].map(x=>ser.serializeToString(x)).join('').replace(/ xmlns="http:\/\/www\.w3\.org\/1999\/xhtml"/g,'');
+   const name='bolum'+(n+1);doc(name,c.title,'<h2>'+xml(c.title)+'</h2>'+body);nav.push('<li><a href="'+name+'.xhtml">'+xml(c.title||'Bölüm '+(n+1))+'</a></li>');
+  });
+  add('nav','nav.xhtml','application/xhtml+xml',page('İçindekiler','<nav epub:type="toc"><h2>İçindekiler</h2><ol>'+nav.join('')+'</ol></nav>'),'nav');
+  add('css','s.css','text/css','body{font-family:serif;line-height:1.5}p{margin:0;text-indent:1.2em;text-align:justify}h1,h2{text-align:center}.ana{margin-top:30%}.yazar,.sep3,.pic{text-align:center;text-indent:0}.pic{margin:.8em 0}.pic img{max-width:100%}.kapak{text-align:center}.kapak img{max-width:100%;max-height:100%}');
+  const opf='<?xml version="1.0" encoding="utf-8"?><package xmlns="http://www.idpf.org/2007/opf" version="3.0" unique-identifier="id"><metadata xmlns:dc="http://purl.org/dc/elements/1.1/"><dc:identifier id="id">urn:roman-defteri:'+xml(bid)+'</dc:identifier><dc:title>'+xml(book.title)+'</dc:title><dc:creator>'+xml(book.author||'')+'</dc:creator><dc:language>tr</dc:language><meta property="dcterms:modified">'+new Date().toISOString().slice(0,19)+'Z</meta></metadata><manifest>'+items.join('')+'</manifest><spine>'+spine.join('')+'</spine></package>';
+  save(fname('.epub'),zip([['mimetype','application/epub+zip'],['META-INF/container.xml','<?xml version="1.0"?><container version="1.0" xmlns="urn:oasis:names:tc:opendocument:xmlns:container"><rootfiles><rootfile full-path="OEBPS/content.opf" media-type="application/oebps-package+xml"/></rootfiles></container>'],['OEBPS/content.opf',opf],...files]));
+ }catch(e){toast('EPUB hazırlanamadı')}
+}
+$('spk').onclick=stopSpeak;$('fexit').onclick=()=>focusMode(false);
+setTimeout(async()=>{if(isApp()){try{await Capacitor.Plugins.Filesystem.requestPermissions()}catch(e){}}showBackup();snapshot()},1500);
+
 /* açılış */
 async function loadRemote(){try{await loadRemote0()}finally{dayReady=true;updStats()}}
 async function loadRemote0(){
