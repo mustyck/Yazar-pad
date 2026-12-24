@@ -51,7 +51,7 @@ svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;stroke
 .ed h1,.flow h1{font-size:1.6em;margin-top:.4em}.ed h2,.flow h2{font-size:1.25em;margin-top:.6em}
 .ed .sep3,.flow .sep3{text-align:center;text-indent:0;margin:.8em 0;letter-spacing:.5em}
 .ed:empty:before{content:attr(data-ph);color:var(--mute);text-indent:0}
-.pm{position:absolute;left:0;right:0;border-top:1px dashed var(--line);pointer-events:none;font:10px var(--sans);color:var(--mute);text-align:right;padding-right:6mm}
+.pm{position:absolute;left:0;right:0;height:10mm;background:var(--desk);border-top:1px solid var(--line);border-bottom:1px solid var(--line);box-shadow:inset 0 3px 5px rgba(0,0,0,.08);pointer-events:none;font:600 11px/10mm var(--sans);color:var(--mute);text-align:center}
 .status{display:flex;gap:14px;align-items:center;padding:4px 12px;border-top:1px solid var(--line);font-size:12px;color:var(--mute);overflow-x:auto;white-space:nowrap}
 .status .grow{flex:1}.status button{height:26px;min-width:26px;font-size:12px}
 .scrim{display:none}
@@ -295,13 +295,23 @@ let mt=null;const later=()=>{clearTimeout(mt);mt=setTimeout(measureAll,1500)};
 function words(){return (ed.innerText.match(/\S+/g)||[]).length}
 function updStats(){
  const w=words();let h=ed.getBoundingClientRect().height,u=sheet.getBoundingClientRect().width/mm(148)||1;h=h/u;
- const est=Math.max(1,Math.ceil(h/mm(170)));
+ const est=pageGaps(u);
  const n=(pgc[cur]&&pgc[cur].n)||est;
  $('stWords').textContent=w.toLocaleString('tr')+' kelime';
  const tw=totalWords();$('stBook').textContent='Kitap: '+tw.toLocaleString('tr')+' kelime'+(book.goal?' · Bugün '+todayWords().toLocaleString('tr')+'/'+book.goal.toLocaleString('tr'):'');
  $('stPages').textContent='≈'+n+' sayfa'+(start[cur]?' · kitapta s.'+start[cur]:'');
- const P=$('pms');P.textContent='';
- for(let k=1;k<est;k++){const d=document.createElement('div');d.className='pm';d.style.top=(mm(18)+k*mm(170))+'px';d.textContent='Sayfa '+(k+1);P.appendChild(d)}
+}
+/* her sayfa dolunca sonraki paragrafın önüne boşluk aç (kayıtlı yazı değişmez) */
+function pageGaps(u){
+ let st=$('gapcss');if(!st){st=document.createElement('style');st.id='gapcss';document.head.appendChild(st)}
+ st.textContent='';const P=$('pms');P.textContent='';
+ const kids=[...ed.children];if(!kids.length)return 1;
+ const at=[];let top=kids[0].getBoundingClientRect().top;
+ kids.forEach((el,i)=>{const r=el.getBoundingClientRect();if(i&&((r.top+r.bottom)/2-top)/u>mm(170)){at.push(i);top=r.top}});
+ st.textContent=at.map(i=>'.ed>:nth-child('+(i+1)+'){margin-top:'+mm(22)+'px!important}').join('');
+ const y0=sheet.getBoundingClientRect().top;
+ at.forEach((i,k)=>{const d=document.createElement('div');d.className='pm';d.style.top=((kids[i].getBoundingClientRect().top-y0)/u-mm(16))+'px';d.textContent='Sayfa '+(k+2);P.appendChild(d)});
+ return at.length+1;
 }
 function fit(){
  const av=desk.clientWidth-16;const z=zoom||Math.min(1.6,Math.max(.4,av/mm(148)));
@@ -350,7 +360,18 @@ $('blk').onchange=e=>exec('formatBlock','<'+e.target.value+'>');
 ed.addEventListener('input',afterEdit);
 ed.addEventListener('input',()=>{if(typeof findOpen==='function'&&findOpen())refindSoon()});
 ed.addEventListener('focus',()=>{if(!ed.firstChild){ed.innerHTML='<p><br></p>'}});
-ed.addEventListener('paste',e=>{e.preventDefault();const t=(e.clipboardData||window.clipboardData).getData('text/plain').replace(/\r/g,'');t.split('\n').forEach((ln,i)=>{if(i)document.execCommand('insertParagraph');if(ln)document.execCommand('insertText',false,ln)});afterEdit()});
+const pasteLines=t=>t.split(/\r\n|[\r\n\u2028\u2029\v\f]/).filter(l=>l.replace(/[\s\u00a0\u200b-\u200d\u2060\ufeff]/g,''));
+function pasteText(t){pasteLines(t).forEach((ln,i)=>{if(i)document.execCommand('insertParagraph');document.execCommand('insertText',false,ln)});afterEdit()}
+ed.addEventListener('paste',e=>{e.preventDefault();pasteText((e.clipboardData||window.clipboardData).getData('text/plain'))});
+/* bazı klavyeler panodan yapıştırırken paste olayı göndermiyor */
+ed.addEventListener('beforeinput',e=>{if(!['insertText','insertReplacementText','insertFromPaste','insertFromDrop'].includes(e.inputType))return;const t=e.data||e.dataTransfer?.getData('text/plain')||'';if(t.length>1&&/[\r\n\u2028\u2029]/.test(t)){e.preventDefault();pasteText(t)}});
+function removeBlankLines(){
+ let n=0;
+ ed.querySelectorAll('p,div,h1,h2').forEach(el=>{if(!el.classList.contains('sep3')&&!el.querySelector('img,hr,p,div')&&!el.textContent.replace(/[\s\u00a0\u200b-\u200d\u2060\ufeff]/g,'')){el.remove();n++}});
+ ed.querySelectorAll('br+br').forEach(x=>{x.remove();n++});
+ if(!ed.firstChild)ed.innerHTML='<p><br></p>';
+ chs[cur].updated=Date.now();afterEdit();toast(n?n+' boş satır silindi':'Boş satır yok');
+}
 $('ctitle').addEventListener('input',e=>{if(!cur)return;chs[cur].title=e.target.value;chs[cur].updated=Date.now();touch(cur);renderList();later()});
 $('q').addEventListener('input',renderList);
 $('hamb').onclick=()=>{$('side').classList.add('open');$('scrim').classList.add('on')};
@@ -370,7 +391,7 @@ function bookInfo(){modal(m=>{const t=mk('input'),a=mk('input');t.value=book.tit
  m.append(mk('h3','Kitap bilgileri'),mk('p','Sayfa: A5 (148 × 210 mm). Kenar boşlukları otomatik: 18 mm yan, 18 mm üst, 22 mm alt.'),t,a,b)})}
 /* menus */
 const MENUS={
- font:()=>[['Paragraf başı girintisi: '+(book.indent?'açık':'kapalı'),()=>{book.indent=!book.indent;applyBook();markBook();later();updStats()}],['Sahne ayracı ekle (* * *)',()=>{restore();document.execCommand('insertHTML',false,'<p class="sep3">*&nbsp;*&nbsp;*</p><p><br></p>');afterEdit()}],['Bölüm içi başlık',()=>exec('formatBlock','<h2>')]],
+ font:()=>[['Paragraf başı girintisi: '+(book.indent?'açık':'kapalı'),()=>{book.indent=!book.indent;applyBook();markBook();later();updStats()}],['Sahne ayracı ekle (* * *)',()=>{restore();document.execCommand('insertHTML',false,'<p class="sep3">*&nbsp;*&nbsp;*</p><p><br></p>');afterEdit()}],['Bölüm içi başlık',()=>exec('formatBlock','<h2>')],['Boş satırları temizle (bu bölüm)',removeBlankLines]],
  edit:()=>[['Geri al',()=>exec('undo')],['Yinele',()=>exec('redo')],['Bul ve değiştir',()=>openFind()],['Tümünü seç',()=>exec('selectAll')],['Biçimi temizle',()=>exec('removeFormat')]],
  view:()=>[['Yakınlaştır',()=>$('zIn').click()],['Uzaklaştır',()=>$('zOut').click()],['Genişliğe sığdır',()=>{zoom=0;fit();updStats()}],0,['Açık tema',()=>setTheme('light')],['Koyu tema',()=>setTheme('dark')],['Sistem teması',()=>setTheme('auto')]],
  file:()=>[['Yeni bölüm',()=>$('newCh').click()],['Bölümü yukarı taşı',()=>moveCh(-1)],['Bölümü aşağı taşı',()=>moveCh(1)],['Bölümü sil',delCh],0,['Kitabı .txt olarak indir',exportTxt],['Bölümü PDF olarak al',()=>exportPdf(false)],['Kitabı PDF olarak al (A5)',()=>exportPdf(true)],['Yedek al (.json)',exportJson],['Yedekten yükle',()=>$('file').click()]],
