@@ -45,6 +45,7 @@ jobs:
           mkdir -p "$HOME/.android"
           echo "$KEY" | tr -d '[:space:]' | base64 -d > "$HOME/.android/debug.keystore"
           keytool -list -keystore "$HOME/.android/debug.keystore" -storepass android -alias androiddebugkey
+          printf '\nandroid { signingConfigs { debug { storeFile file("%s"); storePassword "android"; keyAlias "androiddebugkey"; keyPassword "android" } } }\n' "$HOME/.android/debug.keystore" >> android/app/build.gradle
       - name: APK derle
         run: |
           cd android
