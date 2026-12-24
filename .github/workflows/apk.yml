@@ -32,9 +32,18 @@ jobs:
           npx cap add android
           npx @capacitor/assets generate --android
           npx cap sync android
+          sed -i "s/versionCode 1\b/versionCode ${{ github.run_number }}/; s/versionName \"1.0\"/versionName \"1.0.${{ github.run_number }}\"/" android/app/build.gradle
           M=android/app/src/main/AndroidManifest.xml
           sed -i 's|<application|<application android:requestLegacyExternalStorage="true"|' $M
           sed -i 's|</manifest>|<uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" android:maxSdkVersion="29"/><uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" android:maxSdkVersion="29"/></manifest>|' $M
+      - name: Sabit imza anahtarini yukle
+        env:
+          KEY: ${{ secrets.ANDROID_KEYSTORE }}
+        run: |
+          if [ -z "$KEY" ]; then echo "::warning::ANDROID_KEYSTORE yok, gecici anahtar kullaniliyor"; exit 0; fi
+          mkdir -p "$HOME/.android"
+          echo "$KEY" | tr -d '[:space:]' | base64 -d > "$HOME/.android/debug.keystore"
+          keytool -list -keystore "$HOME/.android/debug.keystore" -storepass android -alias androiddebugkey
       - name: APK derle
         run: |
           cd android
