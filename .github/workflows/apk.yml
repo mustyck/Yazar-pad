@@ -1,4 +1,5 @@
 name: APK derle
+# imza anahtari: ANDROID_KEYSTORE secret
 on:
   push:
     branches: [main]
