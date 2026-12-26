@@ -528,7 +528,7 @@ const MENUS={
  edit:()=>[['Tekrar eden kelimeler',repeatsBox],['Biçimi temizle',clearFormat],['Boş satırları temizle (bu bölüm)',removeBlankLines],['Boş satırları temizle (tüm bölümler)',removeBlankAll]],
  ins:()=>[['Sayfaya resim ekle',addPicture],['Sahne ayracı ekle (* * *)',()=>{restore();document.execCommand('insertHTML',false,'<p class="sep3">*&nbsp;*&nbsp;*</p><p><br></p>');afterEdit()}],['Bölüm içi başlık',()=>exec('formatBlock','<h2>')]],
  view:()=>[['Sesli oku (imleçten itibaren)',speak],['Odak modu',()=>focusMode(true)],0,['Yakınlaştır',()=>$('zIn').click()],['Uzaklaştır',()=>$('zOut').click()],['Genişliğe sığdır',()=>{zoom=0;fit();updStats()}],0,['Açık tema',()=>setTheme('light')],['Koyu tema',()=>setTheme('dark')],['Sistem teması',()=>setTheme('auto')]],
- file:()=>[['Yedeği Drive’a gönder',shareBackup],['Yedek al (.json)',exportJson],['Yedekten yükle',()=>$('file').click()],0,['Word veya metin içe aktar',()=>$('imp').click()],0,['Kitabı Word olarak al (.docx)',exportDocx],['Kitabı PDF olarak al',()=>exportPdf(true)],['Kitabı EPUB olarak al (e-kitap)',exportEpub],['Kitabı .txt olarak indir',exportTxt]],
+ file:()=>[['Yedeği Drive’a gönder',shareBackup],['Yedek al (.json)',exportJson],['Yedekten yükle',()=>$('file').click()],0,['Word veya metin içe aktar',()=>$('imp').click()],0,['Kitabı Word olarak al (.docx)',()=>exportDocx()],['Kitabı PDF olarak al',()=>exportPdf(true)],['Bölümü al',chapterExport],['Kitabı EPUB olarak al (e-kitap)',()=>exportEpub()],['Kitabı .txt olarak indir',exportTxt]],
  book:()=>[['Yeni kitap',()=>newBook()],['Kitap bilgileri',bookInfo],[book.cover?'Resimli kapağı düzenle':'Resimli kapak ekle',coverBox],['Kapak ve içindekiler: '+(book.front!==false?'açık':'kapalı'),()=>{book.front=book.front===false;markBook();toast(book.front!==false?'Kapak ve içindekiler Oku ve PDF\'e eklenecek':'Kapak ve içindekiler çıkarıldı')}],['Kapak ve içindekileri göster',()=>{if(book.front===false){toast('Önce kapak ve içindekileri açın');return}measureAll().then(()=>openReader('front'))}],['Karakter ve mekân notları',notesBox],['Olay akışı (bölüm özetleri)',flowBox],['Yazma istatistiği',statsBox],['Günlük kelime hedefi: '+(book.goal?book.goal.toLocaleString('tr'):'kapalı'),goalBox],['Çöp kutusu',trashBox],['Kitabı sil',deleteBookBox]]
 };
 function goalBox(){modal(m=>{const i=mk('input');i.type='number';i.min='0';i.step='50';i.id='goalIn';i.value=book.goal||'';i.placeholder='Örn. 1000';
@@ -610,7 +610,14 @@ async function save(name,data){
   else toast('Dosya kaydedilemedi'+(c?' ('+c+')':''));
  });
 }
-const fname=ext=>(book.title||'Roman').replace(/[^\p{L}\p{N}_-]+/gu,'_')+ext;
+const fname=(ext,ch)=>((book.title||'Roman')+(ch?'-'+(chs[ch].title||'bolum'):'')).replace(/[^\p{L}\p{N}_-]+/gu,'_')+ext;
+function chapterExport(){
+ if(!cur||!chs[cur])return;
+ modal(m=>{const box=mk('div',null,'xlist');
+  [['PDF',()=>exportPdf(false)],['Word (.docx)',()=>exportDocx(cur)],['EPUB (e-kitap)',()=>exportEpub(cur)]].forEach(([t,f])=>{const b=mk('button',t,'xrow');b.onclick=()=>{closeModal();f()};box.appendChild(b)});
+  const a=mk('div',null,'mact'),c=mk('button','Vazgeç');c.onclick=closeModal;a.appendChild(c);
+  m.append(mk('h3','Bölümü al'),mk('p','“'+(chs[cur].title||'Adsız bölüm')+'” hangi biçimde alınsın?'),box,a)});
+}
 function toText(h){const d=document.createElement('div');d.innerHTML=clean(h);const bl=d.querySelectorAll('p,h1,h2');if(!bl.length)return d.textContent;return [...bl].map(n=>n.textContent.replace(/ /g,' ')).join('\n\n')}
 function exportTxt(){saveEd();let t=book.title+(book.author?'\n'+book.author:'')+'\n\n';book.order.forEach(id=>{const c=chs[id];if(c)t+='\n\n'+c.title.toLocaleUpperCase('tr')+'\n\n'+toText(c.html)+'\n'});save(fname('.txt'),t)}
 function exportJson(){saveEd();save(fname('-yedek.json'),JSON.stringify({v:1,book,chs}))}
@@ -1220,16 +1227,16 @@ function zip(files){
 }
 const xml=s=>String(s).replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g,'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
 const unb64=u=>Uint8Array.from(atob(u.split(',')[1]),c=>c.charCodeAt(0));
-function exportEpub(){
+function exportEpub(only){
  try{
   saveEd();const files=[],items=[],spine=[],nav=[];let img=0;
   const page=(title,body)=>'<?xml version="1.0" encoding="utf-8"?>\n<!DOCTYPE html>\n<html xmlns="http://www.w3.org/1999/xhtml" xmlns:epub="http://www.idpf.org/2007/ops" lang="tr"><head><title>'+xml(title)+'</title><link rel="stylesheet" href="s.css"/></head><body>'+body+'</body></html>';
   const add=(id,href,type,data,props)=>{files.push(['OEBPS/'+href,data]);items.push('<item id="'+id+'" href="'+href+'" media-type="'+type+'"'+(props?' properties="'+props+'"':'')+'/>')};
   const doc=(id,title,body,props)=>{add(id,id+'.xhtml','application/xhtml+xml',page(title,body),props);spine.push('<itemref idref="'+id+'"/>')};
   const picture=(src,props)=>{const ext=src.startsWith('data:image/png')?'png':'jpg',href='r'+(++img)+'.'+ext;add('img'+img,href,ext==='png'?'image/png':'image/jpeg',unb64(src),props);return href};
-  if(book.cover)doc('kapak','Kapak','<div class="kapak"><img src="'+picture(book.cover,'cover-image')+'" alt="Kapak"/></div>');
-  doc('baslik',book.title,'<h1 class="ana">'+xml(book.title)+'</h1><p class="yazar">'+xml(book.author||'')+'</p>');
-  book.order.filter(i=>chs[i]).forEach((id,n)=>{
+  if(!only&&book.cover)doc('kapak','Kapak','<div class="kapak"><img src="'+picture(book.cover,'cover-image')+'" alt="Kapak"/></div>');
+  if(!only)doc('baslik',book.title,'<h1 class="ana">'+xml(book.title)+'</h1><p class="yazar">'+xml(book.author||'')+'</p>');
+  (only?[only]:book.order.filter(i=>chs[i])).forEach((id,n)=>{
    const c=chs[id],t=document.createElement('template');t.innerHTML=clean(c.html);
    t.content.querySelectorAll('img').forEach(im=>{const src=im.getAttribute('src')||'';if(!src){im.remove();return}const w=im.style.width||'50%';[...im.attributes].forEach(a=>im.removeAttribute(a.name));im.setAttribute('src',picture(src));im.setAttribute('alt','');im.setAttribute('style','width:'+w)});
    const d=document.implementation.createHTMLDocument('');d.body.appendChild(t.content.cloneNode(true));
@@ -1239,7 +1246,7 @@ function exportEpub(){
   add('nav','nav.xhtml','application/xhtml+xml',page('İçindekiler','<nav epub:type="toc"><h2>İçindekiler</h2><ol>'+nav.join('')+'</ol></nav>'),'nav');
   add('css','s.css','text/css','body{font-family:serif;line-height:1.5}p{margin:0;text-indent:1.2em;text-align:justify}h1,h2{text-align:center}.ana{margin-top:30%}.yazar,.sep3,.pic{text-align:center;text-indent:0}.pic{margin:.8em 0}.pic img{max-width:100%}.kapak{text-align:center}.kapak img{max-width:100%;max-height:100%}');
   const opf='<?xml version="1.0" encoding="utf-8"?><package xmlns="http://www.idpf.org/2007/opf" version="3.0" unique-identifier="id"><metadata xmlns:dc="http://purl.org/dc/elements/1.1/"><dc:identifier id="id">urn:roman-defteri:'+xml(bid)+'</dc:identifier><dc:title>'+xml(book.title)+'</dc:title><dc:creator>'+xml(book.author||'')+'</dc:creator><dc:language>tr</dc:language><meta property="dcterms:modified">'+new Date().toISOString().slice(0,19)+'Z</meta></metadata><manifest>'+items.join('')+'</manifest><spine>'+spine.join('')+'</spine></package>';
-  save(fname('.epub'),zip([['mimetype','application/epub+zip'],['META-INF/container.xml','<?xml version="1.0"?><container version="1.0" xmlns="urn:oasis:names:tc:opendocument:xmlns:container"><rootfiles><rootfile full-path="OEBPS/content.opf" media-type="application/oebps-package+xml"/></rootfiles></container>'],['OEBPS/content.opf',opf],...files]));
+  save(fname('.epub',only),zip([['mimetype','application/epub+zip'],['META-INF/container.xml','<?xml version="1.0"?><container version="1.0" xmlns="urn:oasis:names:tc:opendocument:xmlns:container"><rootfiles><rootfile full-path="OEBPS/content.opf" media-type="application/oebps-package+xml"/></rootfiles></container>'],['OEBPS/content.opf',opf],...files]));
  }catch(e){toast('EPUB hazırlanamadı')}
 }
 
@@ -1341,7 +1348,7 @@ $('bQuote').onclick=()=>{restore();const s=getSelection(),t=s.toString();documen
 
 /* ---- Word (.docx) olarak al ---- */
 const imgSize=src=>new Promise(ok=>{const i=new Image();i.onload=()=>ok([i.width,i.height]);i.onerror=()=>ok([4,3]);i.src=src});
-async function buildDocx(){
+async function buildDocx(only){
  const media=[],rels=[];
  const W='xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:pic="http://schemas.openxmlformats.org/drawingml/2006/picture"';
  const HEAD='<?xml version="1.0" encoding="UTF-8" standalone="yes"?>';
@@ -1354,12 +1361,14 @@ async function buildDocx(){
   return '<w:r><w:drawing><wp:inline><wp:extent cx="'+cx+'" cy="'+cy+'"/><wp:docPr id="'+n+'" name="Resim '+n+'"/><a:graphic><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/picture"><pic:pic><pic:nvPicPr><pic:cNvPr id="'+n+'" name="r'+n+'"/><pic:cNvPicPr/></pic:nvPicPr><pic:blipFill><a:blip r:embed="img'+n+'"/><a:stretch><a:fillRect/></a:stretch></pic:blipFill><pic:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="'+cx+'" cy="'+cy+'"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></pic:spPr></pic:pic></a:graphicData></a:graphic></wp:inline></w:drawing></w:r>';
  }
  let body='';
- if(book.cover)body+=P(await picture(book.cover,1),null,'center');
+ if(!only&&book.cover)body+=P(await picture(book.cover,1),null,'center');
+ if(!only){
  body+=P(R(book.title||'Romanım',{}),'Title','center',book.cover?'<w:pageBreakBefore/>':'');
  if(book.author)body+=P(R(book.author,{}),'Subtitle','center');
+ }
  const BLOCK=/^(P|DIV|H1|H2|H3|UL|OL|LI|BLOCKQUOTE)$/;
- for(const id of book.order){const c=chs[id];if(!c)continue;
-  body+=P(R(c.title||'Adsız bölüm',{}),'Heading1',null,'<w:pageBreakBefore/>');
+ for(const id of only?[only]:book.order){const c=chs[id];if(!c)continue;
+  body+=P(R(c.title||'Adsız bölüm',{}),'Heading1',null,only?'':'<w:pageBreakBefore/>');
   const t=document.createElement('template');t.innerHTML=clean(c.html);
   let runs='';
   const flushP=(el)=>{if(!runs&&!el)return;const cl=el&&el.classList,tag=el?el.tagName:'P',al=el&&(el.style.textAlign||el.getAttribute('align'));
@@ -1402,7 +1411,7 @@ async function buildDocx(){
   ...media]);
  return new Blob([z],{type:'application/vnd.openxmlformats-officedocument.wordprocessingml.document'});
 }
-async function exportDocx(){try{saveEd();toast('Word dosyası hazırlanıyor…');await save(fname('.docx'),await buildDocx())}catch(e){toast('Word dosyası hazırlanamadı')}}
+async function exportDocx(only){try{saveEd();toast('Word dosyası hazırlanıyor…');await save(fname('.docx',only),await buildDocx(only))}catch(e){toast('Word dosyası hazırlanamadı')}}
 
 /* ---- Word veya metin dosyasından içe aktar ---- */
 async function unzipOne(buf,name){
