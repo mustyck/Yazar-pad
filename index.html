@@ -83,7 +83,7 @@ svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;stroke
 .modal{position:fixed;inset:0;z-index:80;background:rgba(0,0,0,.4);display:none;align-items:center;justify-content:center;padding:16px}
 .modal.on{display:flex}
 .mbox{width:min(420px,100%);background:var(--bg);border-radius:14px;padding:18px;box-shadow:var(--shadow);display:flex;flex-direction:column;gap:12px;max-height:100%;overflow:auto}.mbox>*{flex-shrink:0}
-.mbox h3{margin:0;font-size:16px}.mbox p{margin:0;color:var(--mute);font-size:13px}
+.news{font-size:14px;line-height:1.45}.news ul{margin:4px 0 12px;padding-left:18px}.news li{margin-bottom:4px}.news p{margin:0 0 8px}.mbox h3{margin:0;font-size:16px}.mbox p{margin:0;color:var(--mute);font-size:13px}
 .mbox select{height:40px;border:1px solid var(--line);border-radius:8px;padding:0 10px;background:var(--bg);color:var(--fg)}
 .mbox input{height:40px;border:1px solid var(--line);border-radius:8px;padding:0 10px;background:var(--bg)}
 .mact{display:flex;justify-content:flex-end;gap:8px}
@@ -522,12 +522,33 @@ function bookInfo(){modal(m=>{const t=mk('input'),a=mk('input'),k=sizeSelect(boo
  const keep=()=>{book.title=t.value.trim()||'Romanım';book.author=a.value.trim();markBook();renderList()};
  r.onclick=()=>{keep();closeModal();coverBox()};o.onclick=()=>{keep();closeModal();setSize(k.value)};b.append(r,c,o);
  m.append(mk('h3','Kitap bilgileri'),t,a,k,mk('p','Sayfa boyutunu değiştirince bütün bölümler yeni boyuta göre yeniden sayfalanır; yazıların değişmez.'),b)})}
+/* Yenilikler: kullanıcıya görünen her güncellemede listenin BAŞINA yeni bir kayıt ekleyin (id bir artar).
+   Güncellemeden sonraki ilk açılışta, henüz görülmemiş kayıtlar ekranda gösterilir. */
+const NEWS=[
+ {id:1,date:'26 Aralık 2026',groups:[
+  ['Yeni',['A4 sayfa boyutu: yeni kitap açarken ya da sonradan Kitap → Kitap bilgileri’nden seçilir','Yeni kitap ekranında kapak resmi, yazar adı ve sayfa boyutu','Dosya → Bölümü al: açık bölümü PDF, Word veya EPUB olarak alın','Görünüm → Yenilikler: bu listeyi yeniden açın']],
+  ['Düzeltildi',['Güvenlik: içe aktarılan yazılardaki internet bağlantılı gizli içerikler temizleniyor']]
+ ]}
+];
+function newsBox(list){
+ modal(m=>{const box=mk('div',null,'news');
+  list.forEach(n=>{box.appendChild(mk('p',n.date));n.groups.forEach(([t,items])=>{const u=mk('ul');items.forEach(x=>u.appendChild(mk('li',x)));box.append(mk('b',t),u)})});
+  const a=mk('div',null,'mact'),o=mk('button','Anladım','pri');o.onclick=()=>{store.setItem(LS+'.yenilik',NEWS[0].id);closeModal()};a.appendChild(o);
+  m.append(mk('h3','Yenilikler'),box,a)});
+}
+/* İlk kez kuran kişiye gösterilmez; yalnızca daha önce kullananlara güncellemeden sonra bir kez çıkar */
+function showNews(used){
+ const seen=+store.getItem(LS+'.yenilik')||0;
+ if(!used){store.setItem(LS+'.yenilik',NEWS[0].id);return}
+ const list=NEWS.filter(n=>n.id>seen);
+ if(list.length&&!$('modal').classList.contains('on'))newsBox(list);
+}
 /* menus */
 const MENUS={
  font:()=>[['Paragraf başı girintisi: '+(book.indent?'açık':'kapalı'),()=>{book.indent=!book.indent;applyBook();markBook();later();updStats()}]],
  edit:()=>[['Tekrar eden kelimeler',repeatsBox],['Biçimi temizle',clearFormat],['Boş satırları temizle (bu bölüm)',removeBlankLines],['Boş satırları temizle (tüm bölümler)',removeBlankAll]],
  ins:()=>[['Sayfaya resim ekle',addPicture],['Sahne ayracı ekle (* * *)',()=>{restore();document.execCommand('insertHTML',false,'<p class="sep3">*&nbsp;*&nbsp;*</p><p><br></p>');afterEdit()}],['Bölüm içi başlık',()=>exec('formatBlock','<h2>')]],
- view:()=>[['Sesli oku (imleçten itibaren)',speak],['Odak modu',()=>focusMode(true)],0,['Yakınlaştır',()=>$('zIn').click()],['Uzaklaştır',()=>$('zOut').click()],['Genişliğe sığdır',()=>{zoom=0;fit();updStats()}],0,['Açık tema',()=>setTheme('light')],['Koyu tema',()=>setTheme('dark')],['Sistem teması',()=>setTheme('auto')]],
+ view:()=>[['Sesli oku (imleçten itibaren)',speak],['Odak modu',()=>focusMode(true)],0,['Yakınlaştır',()=>$('zIn').click()],['Uzaklaştır',()=>$('zOut').click()],['Genişliğe sığdır',()=>{zoom=0;fit();updStats()}],0,['Açık tema',()=>setTheme('light')],['Koyu tema',()=>setTheme('dark')],['Sistem teması',()=>setTheme('auto')],0,['Yenilikler',()=>newsBox(NEWS)]],
  file:()=>[['Yedeği Drive’a gönder',shareBackup],['Yedek al (.json)',exportJson],['Yedekten yükle',()=>$('file').click()],0,['Word veya metin içe aktar',()=>$('imp').click()],0,['Kitabı Word olarak al (.docx)',()=>exportDocx()],['Kitabı PDF olarak al',()=>exportPdf(true)],['Bölümü al',chapterExport],['Kitabı EPUB olarak al (e-kitap)',()=>exportEpub()],['Kitabı .txt olarak indir',exportTxt]],
  book:()=>[['Yeni kitap',()=>newBook()],['Kitap bilgileri',bookInfo],[book.cover?'Resimli kapağı düzenle':'Resimli kapak ekle',coverBox],['Kapak ve içindekiler: '+(book.front!==false?'açık':'kapalı'),()=>{book.front=book.front===false;markBook();toast(book.front!==false?'Kapak ve içindekiler Oku ve PDF\'e eklenecek':'Kapak ve içindekiler çıkarıldı')}],['Kapak ve içindekileri göster',()=>{if(book.front===false){toast('Önce kapak ve içindekileri açın');return}measureAll().then(()=>openReader('front'))}],['Karakter ve mekân notları',notesBox],['Olay akışı (bölüm özetleri)',flowBox],['Yazma istatistiği',statsBox],['Günlük kelime hedefi: '+(book.goal?book.goal.toLocaleString('tr'):'kapalı'),goalBox],['Çöp kutusu',trashBox],['Kitabı sil',deleteBookBox]]
 };
@@ -1517,13 +1538,14 @@ async function loadRemote0(){
 async function init(){
  try{document.execCommand('defaultParagraphSeparator',false,'p')}catch(e){}
  try{await store.open()}catch(e){modal(m=>{const b=mk('button','Tekrar dene','pri');b.onclick=()=>location.reload();m.append(mk('h3','Kitaplar açılamadı'),mk('p','Cihaz veritabanına ulaşılamadı. Kitaplarınız silinmedi; uygulamayı kapatıp tekrar açın.'),b)});return}
+ const used=!!(store.getItem(LS+'.lib')||store.getItem(LS));
  libLoad();lsLoad();
  book.order=(book.order||[]).filter(id=>chs[id]);
  if(!book.order.length)addChapter('Bölüm 1');
  let id=null;try{id=store.getItem(LS+'.cur.'+bid)}catch(e){}
  if(!id||!chs[id])id=book.order[0];
  openChapter(id);fit();updStats();measureAll();getDl();loadRemote();
- showBackup();setTimeout(remindBackup,5000);
+ showNews(used);showBackup();setTimeout(remindBackup,5000);
 }
 addEventListener('visibilitychange',()=>{if(document.hidden){saveEd();lsSave();flush()}});
 addEventListener('pagehide',()=>{saveEd();lsSave()});
