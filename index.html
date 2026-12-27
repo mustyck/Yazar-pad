@@ -525,6 +525,9 @@ function bookInfo(){modal(m=>{const t=mk('input'),a=mk('input'),k=sizeSelect(boo
 /* Yenilikler: kullanıcıya görünen her güncellemede listenin BAŞINA yeni bir kayıt ekleyin (id bir artar).
    Güncellemeden sonraki ilk açılışta, henüz görülmemiş kayıtlar ekranda gösterilir. */
 const NEWS=[
+ {id:2,date:'27 Aralık 2026',groups:[
+  ['Değişti',['Android: güncellemeler artık uygulamanın içinde yükleniyor, APK indirmeniz gerekmiyor']]
+ ]},
  {id:1,date:'26 Aralık 2026',groups:[
   ['Yeni',['A4 sayfa boyutu: yeni kitap açarken ya da sonradan Kitap → Kitap bilgileri’nden seçilir','Yeni kitap ekranında kapak resmi, yazar adı ve sayfa boyutu','Dosya → Bölümü al: açık bölümü PDF, Word veya EPUB olarak alın','Görünüm → Yenilikler: bu listeyi yeniden açın']],
   ['Düzeltildi',['Güvenlik: içe aktarılan yazılardaki internet bağlantılı gizli içerikler temizleniyor']]
@@ -1546,6 +1549,9 @@ async function init(){
  if(!id||!chs[id])id=book.order[0];
  openChapter(id);fit();updStats();measureAll();getDl();loadRemote();
  showNews(used);showBackup();setTimeout(remindBackup,5000);
+ /* Uygulama içi güncelleme (update.js) için: açılış tamam işareti ve yeniden yüklemeden önce kayıt */
+ window.appBeforeUpdate=async()=>{saveEd();lsSave();try{await autoBackup()}catch(e){}await new Promise(r=>setTimeout(r,1500))};
+ window.APP_OK=true;
 }
 addEventListener('visibilitychange',()=>{if(document.hidden){saveEd();lsSave();flush()}});
 addEventListener('pagehide',()=>{saveEd();lsSave()});

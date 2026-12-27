@@ -7,6 +7,10 @@ on:
   workflow_dispatch:
 permissions:
   contents: write
+env:
+  # Uygulama içi güncelleme yalnızca aynı NATIVE numarasındaki kurulumlara gider.
+  # Eklenti, izin ya da Android ayarı değişirse bu sayıyı artır (kullanıcı yeni APK kurar).
+  NATIVE: 1
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -41,8 +45,12 @@ jobs:
         run: |
           P=android/app/src/main/assets/public
           cp native/update.js $P/
-          printf '\n<script>window.APP_BUILD=${{ github.run_number }};window.APP_REPO="mustyck/Yazar-pad"</script>\n<script src="update.js"></script>\n' >> $P/index.html
+          printf '\n<script>window.APP_BUILD=${{ github.run_number }};window.APP_NATIVE='"$NATIVE"';window.APP_REPO="mustyck/Yazar-pad"</script>\n<script src="update.js"></script>\n' >> $P/index.html
 
+      - name: Uygulama ici guncelleme paketi
+        run: |
+          cd android/app/src/main/assets/public
+          zip -qr "$GITHUB_WORKSPACE/apk/web-n$NATIVE.zip" .
       - name: Sabit imza anahtarini yukle
         env:
           KEY: ${{ secrets.ANDROID_KEYSTORE }}
@@ -62,4 +70,4 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           cp android/app/build/outputs/apk/debug/app-debug.apk Roman-Defteri.apk
-          gh release create "v${{ github.run_number }}" Roman-Defteri.apk --title "Roman Defteri v${{ github.run_number }}" --notes "Android APK" --latest
+          gh release create "v${{ github.run_number }}" Roman-Defteri.apk "web-n$NATIVE.zip" --title "Roman Defteri v${{ github.run_number }}" --notes "Android APK" --latest
