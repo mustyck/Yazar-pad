@@ -93,6 +93,7 @@ svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;stroke
 .toast{position:fixed;left:50%;bottom:calc(24px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);background:var(--fg);color:var(--bg);padding:8px 14px;border-radius:20px;font-size:13px;z-index:90;display:none}
 .toast.on{display:block}
 @media (prefers-reduced-motion:reduce){.side{transition:none}}
+.flow.keep p{break-inside:avoid}
 .flow .ct{font-size:1.7em;margin:14mm 0 1.2em}
 .panel{position:fixed;z-index:60;right:8px;width:200px;max-height:calc(100% - 70px);overflow:auto;background:var(--bg);border:1px solid var(--line);border-radius:14px;box-shadow:var(--shadow);display:none;overscroll-behavior:contain}
 .panel.on{display:block}
@@ -342,12 +343,14 @@ function openChapter(id){
  saveEd();if(cur&&cur!==id)snapshot();cur=id;ed.innerHTML=clean(chs[id].html);$('ctitle').value=chs[id].title;applyBook();renderList();updStats();closeSide();desk.scrollTop=0;if(typeof findOpen==='function'&&findOpen())refind();
  try{store.setItem(LS+'.cur.'+bid,id)}catch(e){}
 }
+/* keep: paragraflar sayfa ortasından bölünmez, böylece her sayfa paragraf sonunda biter */
+const flowCls=()=>'flow'+(book.indent?'':' noindent')+(book.keep!==false?' keep':'');
 const chapterHtml=c=>'<div class="ct"></div>'+clean(c.html);
 async function pagesOf(id){
- const c=chs[id],key=[c.updated,c.title,book.ff,book.fs,book.indent,book.size].join('|');
+ const c=chs[id],key=[c.updated,c.title,book.ff,book.fs,book.indent,book.size,book.keep].join('|');
  if(pgc[id]&&pgc[id].key===key)return pgc[id].n;
  await document.fonts.ready;
- const M=$('measure');M.textContent='';const f=document.createElement('div');f.className='flow'+(book.indent?'':' noindent');f.lang='tr';
+ const M=$('measure');M.textContent='';const f=document.createElement('div');f.className=flowCls();f.lang='tr';
  f.style.fontFamily=stack(book.ff);f.style.fontSize=book.fs+'pt';f.innerHTML=chapterHtml(c);f.firstChild.textContent=c.title;M.appendChild(f);
  const n=Math.max(1,Math.floor((f.scrollWidth-1)/mm(G().st))+1);pgc[id]={key,n};M.textContent='';return n;
 }
@@ -367,7 +370,7 @@ function updStats(){
    Paragraf başında bitiyorsa boşluk açılır; paragrafın ortasındaysa o satırın üstüne çizgi çekilir. Kayıtlı yazı değişmez. */
 function pageBreaks(){
  let M=$('measure2');if(!M){M=$('measure').cloneNode(false);M.id='measure2';$('measure').after(M)}
- const f=mk('div',null,'flow'+(book.indent?'':' noindent'));f.lang='tr';f.style.fontFamily=stack(book.ff);f.style.fontSize=book.fs+'pt';
+ const f=mk('div',null,flowCls());f.lang='tr';f.style.fontFamily=stack(book.ff);f.style.fontSize=book.fs+'pt';
  f.innerHTML='<div class="ct"></div>'+ed.innerHTML;f.firstChild.textContent=(chs[cur]&&chs[cur].title)||'';M.textContent='';M.appendChild(f);
  const L=f.getBoundingClientRect().left,stride=mm(G().st),col=q=>Math.floor((q.left-L+3)/stride),R=document.createRange(),out=[];
  let page=0,chars=0;
@@ -558,6 +561,9 @@ function bookInfo(){modal(m=>{const t=mk('input'),a=mk('input'),k=sizeSelect(boo
 /* Yenilikler: kullanıcıya görünen her güncellemede listenin BAŞINA yeni bir kayıt ekleyin (id bir artar).
    Güncellemeden sonraki ilk açılışta, henüz görülmemiş kayıtlar ekranda gösterilir. */
 const NEWS=[
+ {id:5,date:'27 Aralık 2026',groups:[
+  ['Değişti',['Her sayfa artık paragraf sonunda biter ve arada boşluk görünür (Kitap menüsünden kapatılabilir)']]
+ ]},
  {id:4,date:'27 Aralık 2026',groups:[
   ['Düzeltildi',['Yazı ekranındaki sayfalar artık Oku modu ve PDF ile aynı yerde bitiyor; bölüm başlığı da ilk sayfada görünüyor']]
  ]},
@@ -592,7 +598,7 @@ const MENUS={
  ins:()=>[['Sayfaya resim ekle',addPicture],['Sahne ayracı ekle (* * *)',()=>{restore();document.execCommand('insertHTML',false,'<p class="sep3">*&nbsp;*&nbsp;*</p><p><br></p>');afterEdit()}],['Bölüm içi başlık',()=>exec('formatBlock','<h2>')]],
  view:()=>[['Sesli oku (imleçten itibaren)',speak],['Odak modu',()=>focusMode(true)],0,['Yakınlaştır',()=>$('zIn').click()],['Uzaklaştır',()=>$('zOut').click()],['Genişliğe sığdır',()=>{zoom=0;fit();updStats()}],0,['Açık tema',()=>setTheme('light')],['Koyu tema',()=>setTheme('dark')],['Sistem teması',()=>setTheme('auto')],0,['Yenilikler',()=>newsBox(NEWS)]],
  file:()=>[['Yedeği Drive’a gönder',shareBackup],['Yedek al (.json)',exportJson],['Yedekten yükle',()=>$('file').click()],0,['Word veya metin içe aktar',()=>$('imp').click()],0,['Kitabı Word olarak al (.docx)',()=>exportDocx()],['Kitabı PDF olarak al',()=>exportPdf(true)],['Bölümü al',chapterExport],['Kitabı EPUB olarak al (e-kitap)',()=>exportEpub()],['Kitabı .txt olarak indir',exportTxt]],
- book:()=>[['Yeni kitap',()=>newBook()],['Kitap bilgileri',bookInfo],[book.cover?'Resimli kapağı düzenle':'Resimli kapak ekle',coverBox],['Kapak ve içindekiler: '+(book.front!==false?'açık':'kapalı'),()=>{book.front=book.front===false;markBook();toast(book.front!==false?'Kapak ve içindekiler Oku ve PDF\'e eklenecek':'Kapak ve içindekiler çıkarıldı')}],['Kapak ve içindekileri göster',()=>{if(book.front===false){toast('Önce kapak ve içindekileri açın');return}measureAll().then(()=>openReader('front'))}],['Karakter ve mekân notları',notesBox],['Olay akışı (bölüm özetleri)',flowBox],['Yazma istatistiği',statsBox],['Günlük kelime hedefi: '+(book.goal?book.goal.toLocaleString('tr'):'kapalı'),goalBox],['Çöp kutusu',trashBox],['Kitabı sil',deleteBookBox]]
+ book:()=>[['Yeni kitap',()=>newBook()],['Kitap bilgileri',bookInfo],['Paragraflar sayfada bölünmesin: '+(book.keep!==false?'açık':'kapalı'),()=>{book.keep=book.keep===false;markBook();measureAll();toast(book.keep!==false?'Her sayfa paragraf sonunda bitecek':'Paragraflar sayfa sonunda bölünebilecek')}],[book.cover?'Resimli kapağı düzenle':'Resimli kapak ekle',coverBox],['Kapak ve içindekiler: '+(book.front!==false?'açık':'kapalı'),()=>{book.front=book.front===false;markBook();toast(book.front!==false?'Kapak ve içindekiler Oku ve PDF\'e eklenecek':'Kapak ve içindekiler çıkarıldı')}],['Kapak ve içindekileri göster',()=>{if(book.front===false){toast('Önce kapak ve içindekileri açın');return}measureAll().then(()=>openReader('front'))}],['Karakter ve mekân notları',notesBox],['Olay akışı (bölüm özetleri)',flowBox],['Yazma istatistiği',statsBox],['Günlük kelime hedefi: '+(book.goal?book.goal.toLocaleString('tr'):'kapalı'),goalBox],['Çöp kutusu',trashBox],['Kitabı sil',deleteBookBox]]
 };
 function goalBox(){modal(m=>{const i=mk('input');i.type='number';i.min='0';i.step='50';i.id='goalIn';i.value=book.goal||'';i.placeholder='Örn. 1000';
  const b=mk('div',null,'mact'),c=mk('button','Vazgeç'),o=mk('button','Kaydet','pri');c.onclick=closeModal;o.onclick=()=>{const v=Math.max(0,Math.floor(+i.value||0));book.goal=v;markBook();updStats();closeModal()};b.append(c,o);
@@ -830,7 +836,7 @@ async function exportPdf(whole){
    await snap(L)}
   for(const id of ids){
    const c=chs[id];M.textContent='';
-   const f=document.createElement('div');f.className='flow'+(book.indent?'':' noindent');f.lang='tr';
+   const f=document.createElement('div');f.className=flowCls();f.lang='tr';
    f.style.cssText='font-family:'+stack(book.ff)+';font-size:'+book.fs+'pt;color:#1d1d1f';
    f.innerHTML=chapterHtml(c);f.firstChild.textContent=c.title;M.appendChild(f);await document.fonts.ready;
    await Promise.all([...f.querySelectorAll('img')].map(i=>i.decode().catch(()=>{})));
@@ -1123,7 +1129,7 @@ async function openReader(id){
   if(isF)p.appendChild(frontDom(sp[k]));else{const pn=document.createElement('div');pn.className='pn';pn.textContent=(start[rId]||1)+k;p.appendChild(pn)}
   B.appendChild(p)}
  if(!isF){
-  const f=document.createElement('div');f.className='flow'+(book.indent?'':' noindent');f.lang='tr';f.style.fontFamily=stack(book.ff);f.style.fontSize=book.fs+'pt';
+  const f=document.createElement('div');f.className=flowCls();f.lang='tr';f.style.fontFamily=stack(book.ff);f.style.fontSize=book.fs+'pt';
   f.innerHTML=chapterHtml(c);f.firstChild.textContent=c.title;B.appendChild(f);
  }
  $('rTitle').textContent=isF?'Kapak ve içindekiler':c.title;S.scrollLeft=0;rInfo();
@@ -1415,7 +1421,7 @@ async function buildDocx(only){
  const media=[],rels=[];
  const W='xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:pic="http://schemas.openxmlformats.org/drawingml/2006/picture"';
  const HEAD='<?xml version="1.0" encoding="UTF-8" standalone="yes"?>';
- const P=(runs,style,jc,extra)=>'<w:p><w:pPr>'+(style?'<w:pStyle w:val="'+style+'"/>':'')+(extra||'')+(jc?'<w:jc w:val="'+jc+'"/>':'')+'</w:pPr>'+runs+'</w:p>';
+ const P=(runs,style,jc,extra)=>'<w:p><w:pPr>'+(style?'<w:pStyle w:val="'+style+'"/>':'')+(book.keep!==false?'<w:keepLines/>':'')+(extra||'')+(jc?'<w:jc w:val="'+jc+'"/>':'')+'</w:pPr>'+runs+'</w:p>';
  const R=(t,f)=>'<w:r>'+(f.b||f.i||f.u?'<w:rPr>'+(f.b?'<w:b/>':'')+(f.i?'<w:i/>':'')+(f.u?'<w:u w:val="single"/>':'')+'</w:rPr>':'')+'<w:t xml:space="preserve">'+xml(t)+'</w:t></w:r>';
  async function picture(src,frac){
   const n=media.length+1,ext=src.startsWith('data:image/png')?'png':'jpeg',[w,h]=await imgSize(src);
