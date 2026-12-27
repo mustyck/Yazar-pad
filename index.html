@@ -45,6 +45,8 @@ svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;stroke
 .zoomer{margin:0 auto;width:var(--s-pw)}
 .sheet{position:relative;width:var(--s-pw);min-height:var(--s-ph);padding:var(--s-t) var(--s-m) var(--s-b);background:var(--paper);color:var(--ink);box-shadow:var(--shadow)}
 .ed,.flow{font-family:'Lora',Georgia,serif;font-size:12pt;line-height:1.5;text-align:justify;hyphens:auto;overflow-wrap:break-word}
+.edt{user-select:none;cursor:text}
+.pl{position:absolute;left:0;right:0;border-top:2px dashed var(--accent);opacity:.7;pointer-events:none}.pl span{position:absolute;right:2px;top:-8px;font:600 10px/14px var(--sans);background:var(--paper);color:var(--accent);padding:0 3px}
 .ed{outline:none;min-height:calc(var(--s-ch) - 20mm);caret-color:var(--accent)}
 .ed p,.flow p{margin:0;text-indent:1.2em}
 .noindent p{text-indent:0;margin-bottom:.8em}
@@ -183,7 +185,7 @@ body.focus .topbar,body.focus .tools,body.focus .status,body.focus .findbar{disp
 <div class="frow"><input id="fr" type="text" placeholder="Şununla değiştir" aria-label="Yeni metin" autocomplete="off"><button id="fRep" class="fbtn">Değiştir</button><button id="fAll" class="fbtn">Tümü</button></div>
 <div class="frow fopts"><label><input type="checkbox" id="fCase"> Büyük/küçük harf</label><label><input type="checkbox" id="fBook"> Tüm kitap</label></div>
 </div>
-<div class="desk" id="desk"><div class="zoomer" id="zoomer"><div class="sheet" id="sheet"><div id="pms"></div><div class="ed" id="ed" contenteditable="true" spellcheck="true" lang="tr" data-ph="Yazmaya başlayın…"></div></div></div></div>
+<div class="desk" id="desk"><div class="zoomer" id="zoomer"><div class="sheet" id="sheet"><div id="pms"></div><div class="flow edt" id="edt" lang="tr"><div class="ct"></div></div><div class="ed" id="ed" contenteditable="true" spellcheck="true" lang="tr" data-ph="Yazmaya başlayın…"></div></div></div></div>
 <div class="status"><span id="stWords"></span><span id="stPages"></span><span class="grow"></span><span id="stSave"></span><span id="stBook" hidden></span><span id="stBk" hidden></span><button id="zOut" hidden></button><span id="zTxt" hidden></span><button id="zIn" hidden></button></div>
 </section>
 </div>
@@ -361,18 +363,49 @@ function updStats(){
  $('stPages').textContent='≈'+n+' sayfa'+(start[cur]?' · s.'+start[cur]:'');
  if(book.goal)$('stWords').textContent+=' · bugün '+today.toLocaleString('tr')+'/'+book.goal.toLocaleString('tr');
 }
-/* her sayfa dolunca sonraki paragrafın önüne boşluk aç (kayıtlı yazı değişmez) */
+/* Sayfa sınırları Oku modu ve PDF ile aynı yerleşimden hesaplanır (bölüm başlığı dahil, satır satır).
+   Paragraf başında bitiyorsa boşluk açılır; paragrafın ortasındaysa o satırın üstüne çizgi çekilir. Kayıtlı yazı değişmez. */
+function pageBreaks(){
+ let M=$('measure2');if(!M){M=$('measure').cloneNode(false);M.id='measure2';$('measure').after(M)}
+ const f=mk('div',null,'flow'+(book.indent?'':' noindent'));f.lang='tr';f.style.fontFamily=stack(book.ff);f.style.fontSize=book.fs+'pt';
+ f.innerHTML='<div class="ct"></div>'+ed.innerHTML;f.firstChild.textContent=(chs[cur]&&chs[cur].title)||'';M.textContent='';M.appendChild(f);
+ const L=f.getBoundingClientRect().left,stride=mm(G().st),col=q=>Math.floor((q.left-L+3)/stride),R=document.createRange(),out=[];
+ let page=0,chars=0;
+ const rect=(n,i)=>{R.setStart(n,i);R.setEnd(n,i+1);return R.getClientRects()[0]};
+ [...f.children].slice(1).forEach((el,k)=>{
+  const first=el.getClientRects()[0];
+  if(first&&col(first)>page){page=col(first);out.push({k,page})}
+  const w=document.createTreeWalker(el,NodeFilter.SHOW_TEXT);let n;
+  while((n=w.nextNode())){
+   const len=n.data.length;let end=len-1,q;while(end>=0&&!(q=rect(n,end)))end--;
+   while(end>=0&&q&&col(q)>page){ /* bu metin düğümünde yeni sayfaya geçen ilk karakter */
+    let lo=0,hi=end;while(lo<hi){const m=(lo+hi)>>1,x=rect(n,m);if(x&&col(x)>page)hi=m;else lo=m+1}
+    page=col(rect(n,lo));out.push({at:chars+lo,page});
+   }
+   chars+=len;
+  }
+ });
+ M.textContent='';return out;
+}
 function pageGaps(u){
  let st=$('gapcss');if(!st){st=document.createElement('style');st.id='gapcss';document.head.appendChild(st)}
  st.textContent='';const P=$('pms');P.textContent='';
+ const h=$('edt');h.style.fontFamily=stack(book.ff);h.style.fontSize=book.fs+'pt';h.firstChild.textContent=(chs[cur]&&chs[cur].title)||'';
  const kids=[...ed.children];if(!kids.length)return 1;
- const at=[];let top=kids[0].getBoundingClientRect().top;
- kids.forEach((el,i)=>{const r=el.getBoundingClientRect();if(i&&((r.top+r.bottom)/2-top)/u>mm(G().ch)){at.push(i);top=r.top}});
- st.textContent=at.map(i=>'.ed>:nth-child('+(i+1)+'){margin-top:'+mm(22)+'px!important}').join('');
- const y0=sheet.getBoundingClientRect().top;
- at.forEach((i,k)=>{const d=document.createElement('div');d.className='pm';d.style.top=((kids[i].getBoundingClientRect().top-y0)/u-mm(16))+'px';d.textContent='Sayfa '+(k+2);P.appendChild(d)});
- return at.length+1;
+ const br=pageBreaks(),gaps=br.filter(b=>b.k>0&&kids[b.k]);
+ st.textContent=gaps.map(b=>'.ed>:nth-child('+(b.k+1)+'){margin-top:'+mm(22)+'px!important}').join('');
+ const y0=sheet.getBoundingClientRect().top,add=(cls,y,text)=>{const d=mk('div',null,cls);d.style.top=y+'px';d.appendChild(mk('span',text));P.appendChild(d)};
+ gaps.forEach(b=>add('pm',(kids[b.k].getBoundingClientRect().top-y0)/u-mm(16),'Sayfa '+(b.page+1)));
+ br.filter(b=>b.at!==undefined).forEach(b=>{
+  const w=document.createTreeWalker(ed,NodeFilter.SHOW_TEXT),R=document.createRange();let n,c=0;
+  while((n=w.nextNode())){
+   if(b.at<c+n.data.length){R.setStart(n,b.at-c);R.setEnd(n,b.at-c+1);const q=R.getClientRects()[0];if(q)add('pl',(q.top-y0)/u-1,'Sayfa '+(b.page+1));break}
+   c+=n.data.length;
+  }
+ });
+ return br.length?br[br.length-1].page+1:1;
 }
+$('edt').addEventListener('click',()=>$('ctitle').focus());
 function fit(){
  const av=desk.clientWidth-16;const z=zoom||Math.min(1.6,Math.max(.4,av/mm(G().w)));
  $('zoomer').style.zoom=z;$('zTxt').textContent=Math.round(z*100)+'%';
@@ -525,6 +558,9 @@ function bookInfo(){modal(m=>{const t=mk('input'),a=mk('input'),k=sizeSelect(boo
 /* Yenilikler: kullanıcıya görünen her güncellemede listenin BAŞINA yeni bir kayıt ekleyin (id bir artar).
    Güncellemeden sonraki ilk açılışta, henüz görülmemiş kayıtlar ekranda gösterilir. */
 const NEWS=[
+ {id:4,date:'27 Aralık 2026',groups:[
+  ['Düzeltildi',['Yazı ekranındaki sayfalar artık Oku modu ve PDF ile aynı yerde bitiyor; bölüm başlığı da ilk sayfada görünüyor']]
+ ]},
  {id:3,date:'27 Aralık 2026',groups:[
   ['Deneme güncellemesi',['Android: uygulama içi güncellemedeki indirme hatası giderildi']]
  ]},
