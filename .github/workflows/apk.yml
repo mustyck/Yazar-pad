@@ -38,6 +38,8 @@ jobs:
           npx @capacitor/assets generate --android
           npx cap sync android
           sed -i "s/versionCode 1\b/versionCode ${{ github.run_number }}/; s/versionName \"1.0\"/versionName \"1.0.${{ github.run_number }}\"/" android/app/build.gradle
+          # Guncelleme eklentisinin kutuphanesi, projenin Android surumuyle (34) uyumlu surume sabitlenir
+          printf "\nallprojects { configurations.all { resolutionStrategy { force 'androidx.work:work-runtime:2.9.1', 'androidx.work:work-runtime-ktx:2.9.1' } } }\n" >> android/build.gradle
           M=android/app/src/main/AndroidManifest.xml
           sed -i 's|<application|<application android:requestLegacyExternalStorage="true"|' $M
           sed -i 's|</manifest>|<uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" android:maxSdkVersion="29"/><uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" android:maxSdkVersion="29"/></manifest>|' $M
