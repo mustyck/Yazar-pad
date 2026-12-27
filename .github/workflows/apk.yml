@@ -10,7 +10,7 @@ permissions:
 env:
   # Uygulama içi güncelleme yalnızca aynı NATIVE numarasındaki kurulumlara gider.
   # Eklenti, izin ya da Android ayarı değişirse bu sayıyı artır (kullanıcı yeni APK kurar).
-  NATIVE: 1
+  NATIVE: 2
 jobs:
   build:
     runs-on: ubuntu-latest

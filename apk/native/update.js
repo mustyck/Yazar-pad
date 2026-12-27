@@ -10,7 +10,7 @@
  const n=parseInt(String(rel.tag_name||'').replace(/^v/,''),10);
  if(!(n>window.APP_BUILD))return;
  const find=f=>(rel.assets||[]).find(f);
- const apk=find(a=>a.name.endsWith('.apk')),web=U&&find(a=>a.name==='web-n'+window.APP_NATIVE+'.zip');
+ const apk=find(a=>a.name.endsWith('.apk')),web=U&&find(a=>a.name==='web-n'+window.APP_NATIVE+'.zip'&&String(a.digest).startsWith('sha256:'));
  if(!web&&!apk)return;
  const el=(t,s,txt)=>{const e=document.createElement(t);e.style.cssText=s;if(txt)e.textContent=txt;return e};
  const back=el('div','position:fixed;inset:0;z-index:2147483647;background:#000b;display:flex;align-items:center;justify-content:center;padding:24px;font-family:system-ui,sans-serif');
@@ -24,12 +24,13 @@
   if(!web)return browser();
   later.style.display=go.style.display='none';msg.textContent='İndiriliyor… Uygulamayı kapatmayın.';
   try{
-   const b=await U.download({url:web.browser_download_url,version:String(n)});
+   /* Eklenti doğrulama kodu (SHA-256) olmadan indirmeyi reddeder; GitHub her dosya için verir */
+   const b=await U.download({url:web.browser_download_url,version:String(n),checksum:web.digest.slice(7)});
    msg.textContent='Yazılar kaydediliyor…';
    if(window.appBeforeUpdate)await window.appBeforeUpdate();
    await U.set({id:b.id});
   }catch(e){
-   msg.textContent='İndirilemedi. İnternet bağlantınızı kontrol edip yeniden deneyin.';
+   msg.textContent='Güncellenemedi. İnterneti kontrol edip yeniden deneyin. ('+String(e&&e.message||e).slice(0,120)+')';
    later.style.display=go.style.display='';go.textContent='Tekrar dene';later.textContent='Sonra';
   }
  };
